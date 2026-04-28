@@ -1,6 +1,30 @@
 import { pool } from '../config/db.js';
 
 export const LoanModel = {
+  async getTopBorrowers() {
+    const query = `
+      SELECT 
+        m.*, 
+        COUNT(l.id) AS total_pinjaman,
+        MAX(l.loan_date) AS pinjaman_terakhir,
+        (
+          SELECT b.title 
+          FROM loans l2
+          JOIN books b ON l2.book_id = b.id
+          WHERE l2.member_id = m.id
+          GROUP BY b.title
+          ORDER BY COUNT(l2.id) DESC, MAX(l2.loan_date) DESC
+          LIMIT 1
+        ) AS buku_favorit
+      FROM members m
+      JOIN loans l ON m.id = l.member_id
+      GROUP BY m.id
+      ORDER BY total_pinjaman DESC
+      LIMIT 3;
+    `;
+    const result = await pool.query(query);
+    return result.rows;
+  },
   async createLoan(book_id, member_id, due_date) {
     const client = await pool.connect(); // Menggunakan client untuk transaksi
     try {
